@@ -1,12 +1,12 @@
-import http from 'http';
-import { Server } from 'socket.io';
-import { Message, User } from './types.js';
+import http from "http";
+import { Server, type Socket } from "socket.io";
+import type { Message, User } from "./types.js";
 
 const server = http.createServer();
 const io = new Server(server, {
   cors: {
-    origin: process.env.CORS_ORIGIN || '*',
-    methods: ['GET', 'POST'],
+    origin: "*",
+    methods: ["GET", "POST"],
   },
   pingTimeout: 60000,
   pingInterval: 25000,
@@ -14,18 +14,8 @@ const io = new Server(server, {
 
 const users = new Map<string, User>();
 
-const avatarColors: string[] = [
-  '#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4',
-  '#FFEAA7', '#DDA0DD', '#98D8C8', '#F7DC6F',
-  '#BB8FCE', '#85C1E9', '#F8C471', '#82E0AA',
-];
-
 let messageHistory: Message[] = [];
 const MAX_HISTORY = 100;
-
-function createColor(): string {
-  return avatarColors[Math.floor(Math.random() * avatarColors.length)];
-}
 
 function createId(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -38,83 +28,125 @@ function addMessage(msg: Message) {
   }
 }
 
-io.on('connection', (socket) => {
-  socket.on('join_chat', (username: string) => {
-    if (!username.trim()) return;
+io.on("connection", (socket: Socket) => {
+  socket.on(
+    "join",
+    ({ username, userId }: { username: string; userId: string }) => {
+      if (!username || !username.trim()) return;
 
-    const existing = Array.from(users.values()).find(
-      (u) => u.username.toLowerCase() === username.trim().toLowerCase()
-    );
-    if (existing) {
-      socket.emit('error', 'Username already taken');
-      return;
-    }
+      const trimmed = username.trim();
 
-    const user: User = {
-      id: socket.id,
-      username: username.trim(),
-      avatar: '',
-      color: createColor(),
-      joinedAt: Date.now(),
-    };
-    users.set(socket.id, user);
+      // Check for duplicate username (case-insensitive)
+      const existing = Array.from(users.values()).find(
+        (u) => u.username.toLowerCase() === trimmed.toLowerCase(),
+      );
+      if (existing) {
+        socket.emit("error", "Username already taken");
+        return;
+      }
 
-    io.emit('user_joined', { user, users: Array.from(users.values()) });
+      const user: User = {
+        id: userId || socket.id,
+        username: trimmed,
+      };
+      users.set(socket.id, user);
 
-    const joinMsg: Message = {
-      id: createId(),
-      senderId: 'system',
-      senderName: 'System',
-      text: `${user.username} joined the chat`,
-      timestamp: new Date().toISOString(),
-      avatar: '',
-    };
-    addMessage(joinMsg);
-    io.emit('receive_message', joinMsg);
-  });
+      // Notify all clients about new user
+      io.emit("user_joined", {
+        user: { ...user },
+        users: Array.from(users.values()).map((u) => ({ ...u })),
+      });
 
-  socket.on('send_message', (data: { text: string }) => {
-    const user = users.get(socket.id);
-    if (!user || !data.text.trim()) return;
+      // Send current user list to the joining user
+      socket.emit(
+        "user_list",
+        Array.from(users.values()).map((u) => ({ ...u })),
+      );
 
-    const message: Message = {
-      id: createId(),
-      senderId: user.id,
-      senderName: user.username,
-      text: data.text.trim(),
-      timestamp: new Date().toISOString(),
-      avatar: '',
-    };
-    addMessage(message);
-    io.emit('receive_message', message);
-  });
+      // System join message
+      const joinMsg: Message = {
+        id: createId(),
+        senderId: "system",
+        senderName: "System",
+        text: `${user.username} has joined the chat`,
+        timestamp: new Date().toISOString(),
+      };
+      addMessage(joinMsg);
+      io.emit("receive_message", joinMsg);
+    },
+  );
 
-  socket.on('typing', (data: { typing: boolean }) => {
+  socket.on(
+    "send_message",
+    (data: {
+      id: string;
+      senderId: string;
+      senderName: string;
+      text: string;
+    }) => {
+      const user = users.get(socket.id);
+      if (!user || !data.text?.trim()) return;
+
+      const message: Message = {
+        id: data.id,
+        senderId: data.senderId,
+        senderName: data.senderName,
+        text: data.text.trim(),
+        timestamp: new Date().toISOString(),
+      };
+      addMessage(message);
+      io.emit("receive_message", message);
+    },
+  );
+
+  socket.on("typing", (data: { typing: boolean }) => {
     const user = users.get(socket.id);
     if (!user) return;
-    io.emit('receive_typing', {
+    // Broadcast to all OTHER clients (not the sender)
+    socket.broadcast.emit("receive_typing", {
       userId: user.id,
-      username: user.username,
       typing: data.typing,
     });
   });
 
-  socket.on('disconnect', () => {
+  socket.on("leave_chat", () => {
+    const user = users.get(socket.id);
+    if (!user) return;
+    users.delete(socket.id);
+    io.emit("user_left", {
+      leftUser: { ...user },
+      users: Array.from(users.values()).map((u) => ({ ...u })),
+    });
+
+    const leaveMsg: Message = {
+      id: createId(),
+      senderId: "system",
+      senderName: "System",
+      text: `${user.username} has left the chat`,
+      timestamp: new Date().toISOString(),
+    };
+    addMessage(leaveMsg);
+    io.emit("receive_message", leaveMsg);
+  });
+
+  socket.on("disconnect", () => {
     const user = users.get(socket.id);
     if (user) {
       users.delete(socket.id);
-      io.emit('user_left', { userId: socket.id, users: Array.from(users.values()) });
+      io.emit("user_left", {
+        leftUser: { ...user },
+        users: Array.from(users.values()).map((u) => ({ ...u })),
+      });
 
       const leaveMsg: Message = {
         id: createId(),
-        senderId: 'system',
-        senderName: 'System',
-        text: `${user.username} left the chat`,
+        senderId: "system",
+        senderName: "System",
+        text: `${user.username} has left the chat`,
         timestamp: new Date().toISOString(),
-        avatar: '',
       };
       addMessage(leaveMsg);
-      io.emit('receive_message', leaveMsg);
+      io.emit("receive_message", leaveMsg);
     }
   });
 });

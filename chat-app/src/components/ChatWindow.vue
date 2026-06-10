@@ -2,15 +2,16 @@
 import type { Message } from '@/types'
 import ChatMessage from './ChatMessage.vue'
 import { useAutoScroll } from '@/composables/useAutoScroll'
-import { watch } from 'vue'
+import { computed } from 'vue'
 
 const props = defineProps<{
   messages: Message[]
   currentUserId: string
-  latestMsgId: string
+  latestMsgId?: string
 }>()
 
-const { containerRef } = useAutoScroll(() => (props.latestMsgId ?? '') + props.messages.length)
+const latestMsgKey = computed(() => (props.latestMsgId ?? '') + props.messages.length)
+const { containerRef } = useAutoScroll(latestMsgKey)
 </script>
 
 <template>

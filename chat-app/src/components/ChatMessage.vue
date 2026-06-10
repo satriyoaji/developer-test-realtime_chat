@@ -46,7 +46,7 @@ function hashCode(s: string): number {
     <img v-if="!isOwn" class="avatar" :src="avatarSrc" :alt="message.senderName" />
     <div class="message-content">
       <div v-if="!isOwn" class="sender-name">{{ message.senderName }}</div>
-      <div class="message-bubble">{{ message.text }}</div>
+      <div class="message-bubble" :class="isOwn ? 'bubble-own' : 'bubble-other'">{{ message.text }}</div>
       <div class="message-time">{{ timeStr }}</div>
     </div>
     <img v-if="isOwn" class="avatar" :src="avatarSrc" :alt="message.senderName" />
@@ -94,15 +94,25 @@ function hashCode(s: string): number {
   flex-shrink: 0;
 }
 
-/* Bubbles */
-.bubble {
+/* Message content */
+.message-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sender-name {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #667eea;
+  margin-bottom: 2px;
+}
+
+.message-bubble {
   padding: 8px 12px;
   border-radius: 18px;
   position: relative;
   line-height: 1.4;
-}
-
-.bubble-text {
   word-break: break-word;
   white-space: pre-wrap;
 }
@@ -120,22 +130,15 @@ function hashCode(s: string): number {
   border-bottom-right-radius: 4px;
 }
 
-.bubble-name {
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: #667eea;
-  margin-bottom: 3px;
-}
-
-.bubble-own .bubble-name {
+.bubble-own .sender-name {
   color: rgba(255, 255, 255, 0.75);
   text-align: right;
 }
 
-.bubble-time {
+.message-time {
   font-size: 0.65rem;
   opacity: 0.6;
-  margin-top: 2px;
   text-align: right;
+  padding: 0 4px;
 }
 </style>

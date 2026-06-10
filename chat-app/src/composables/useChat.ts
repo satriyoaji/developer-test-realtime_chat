@@ -26,7 +26,7 @@ export function useChat() {
       senderName: 'System',
       text,
       timestamp: new Date().toISOString(),
-      avatar: '/avatars/system.svg',
+      avatar: undefined,
     });
   }
 
@@ -52,8 +52,8 @@ export function useChat() {
   }
 
   return {
-    messages: readonly(messages),
-    typingUsers: readonly(typingUsers),
+    messages,
+    typingUsers,
     currentUserId,
     currentUsername,
     setCurrentUser,

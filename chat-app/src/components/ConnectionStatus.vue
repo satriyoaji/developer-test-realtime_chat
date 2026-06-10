@@ -1,32 +1,26 @@
 <script setup lang="ts">
-import { ref, watch, onMounted, onUnmounted } from 'vue';
+import { ref, watch, onMounted } from 'vue'
 
 const props = defineProps<{
-  connected: boolean;
-}>();
+  connected: boolean
+}>()
 
-const pulsing = defineModel<boolean>('pulsing', { default: false });
-
-const showIndicator = ref(false);
-const indicatorText = ref('Connecting...');
+const showIndicator = ref(false)
+const indicatorText = ref('Connecting...')
 
 watch(() => props.connected, (connected) => {
-  if (connected) {
-    indicatorText.value = 'Online';
-  } else {
-    indicatorText.value = 'Disconnected';
-  }
-});
+  indicatorText.value = connected ? 'Online' : 'Disconnected'
+}, { immediate: true })
 
 onMounted(() => {
-  showIndicator.value = true;
-  indicatorText.value = props.connected ? 'Online' : 'Connecting...';
-});
+  showIndicator.value = true
+  indicatorText.value = props.connected ? 'Online' : 'Connecting...'
+})
 </script>
 
 <template>
-  <div class="connection-status" :class="{ 'show': showIndicator }">
-    <span class="status-dot" :class="{ connected, pulsing }"></span>
+  <div class="connection-status" :class="{ show: showIndicator }">
+    <span class="status-dot" :class="{ connected }" />
     <span class="status-text">{{ indicatorText }}</span>
   </div>
 </template>
@@ -60,15 +54,6 @@ onMounted(() => {
 
 .status-dot.connected {
   background: #10b981;
-}
-
-.status-dot.pulsing {
-  animation: pulse 1.5s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.5; transform: scale(1.3); }
 }
 
 .status-text {

@@ -13,24 +13,26 @@ const props = defineProps<{
   username: string
 }>()
 
+const emit = defineEmits<{
+  logout: []
+}>()
+
 const {
   messages,
   typingUsers,
   setCurrentUser,
   addMessage,
-  updateUserList,
   setTypingUser,
 } = useChat()
 
 const isConnected = ref(false)
 const currentUserList = ref<User[]>([])
-const latestMsgId = ref('')
 
 onMounted(() => {
   setCurrentUser(props.userId, props.username)
 })
 
-const { socket, connect, disconnect, sendTyping, sendLeave } = useSocket({
+const { connect, disconnect, sendMessage, sendTyping, sendLeave } = useSocket({
   onConnected: () => {
     isConnected.value = true
   },
@@ -39,46 +41,27 @@ const { socket, connect, disconnect, sendTyping, sendLeave } = useSocket({
   },
   onReceiveMessage: (msg) => {
     addMessage(msg)
-    latestMsgId.value = msg.id
-    // Auto-advance typing for others after receiving a message
-    for (const uid of typingUsers.value) {
-      if (uid !== props.userId) setTypingUser(uid, false)
-    }
   },
   onUserJoined: (data) => {
-    updateUserList(data.users)
-    if (data.user.id !== props.userId) {
-      addMessage({
-        id: `sys-join-${Date.now()}`,
-        senderId: 'system',
-        senderName: 'System',
-        text: `${data.user.username} has joined the chat`,
-        timestamp: new Date().toISOString(),
-        avatar: '/avatars/system.svg',
-      })
-    }
+    // Update the visible user list
+    currentUserList.value = data.users
   },
   onUserLeft: (data) => {
-    updateUserList(data.users)
-    addMessage({
-      id: `sys-leave-${Date.now()}`,
-      senderId: 'system',
-      senderName: 'System',
-      text: `${data.leftUser.username} has left the chat`,
-      timestamp: new Date().toISOString(),
-      avatar: '/avatars/system.svg',
-    })
+    // Update the visible user list
+    currentUserList.value = data.users
   },
   onUserTyping: (data) => {
     setTypingUser(data.userId, data.typing)
   },
   onUserList: (users) => {
+    // Initial user list sent by server right after joining
     currentUserList.value = users
   },
 })
 
+// IMPORTANT: pass (username, userId) — not swapped
 onMounted(() => {
-  connect(props.userId, props.username)
+  connect(props.username, props.userId)
 })
 
 onUnmounted(() => {
@@ -86,13 +69,18 @@ onUnmounted(() => {
   disconnect()
 })
 
-function sendMessage(message: { id: string; senderId: string; senderName: string; text: string }) {
-  socket.value?.emit('send_message', message)
-  latestMsgId.value = message.id
+function handleSendMessage(message: { id: string; senderId: string; senderName: string; text: string }) {
+  sendMessage(message)
 }
 
 function handleTyping(isTyping: boolean) {
   sendTyping(isTyping)
+}
+
+function handleLogout() {
+  sendLeave()
+  disconnect()
+  emit('logout')
 }
 </script>
 
@@ -100,14 +88,17 @@ function handleTyping(isTyping: boolean) {
   <div class="chat-container">
     <header class="chat-header">
       <div class="header-left">
-        <h1 class="header-title">Real-time Chat</h1>
-        <span class="header-subtitle">Connected</span>
+        <h1 class="header-title">💬 Real-time Chat</h1>
       </div>
       <div class="header-right">
         <ConnectionStatus :connected="isConnected" />
         <span class="header-username">Hi, {{ username }}</span>
-        <button class="logout-btn" title="Log out" @click="sendLeave">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        <button class="logout-btn" title="Log out" @click="handleLogout">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
         </button>
       </div>
     </header>
@@ -116,15 +107,18 @@ function handleTyping(isTyping: boolean) {
       <ChatWindow
         :messages="messages"
         :current-user-id="userId"
-        :latest-msg-id="latestMsgId"
       />
-      <UserList :users="currentUserList" :typing-users="typingUsers" :current-user-id="userId" />
+      <UserList
+        :users="currentUserList"
+        :typing-users="typingUsers"
+        :current-user-id="userId"
+      />
     </div>
 
     <MessageInput
       :user-id="userId"
       :username="username"
-      @send-message="sendMessage"
+      @send-message="handleSendMessage"
       @typing="handleTyping"
     />
   </div>
@@ -147,6 +141,7 @@ function handleTyping(isTyping: boolean) {
   color: white;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
   z-index: 10;
+  flex-shrink: 0;
 }
 
 .header-left {
@@ -158,11 +153,6 @@ function handleTyping(isTyping: boolean) {
   margin: 0;
   font-size: 1.15rem;
   font-weight: 700;
-}
-
-.header-subtitle {
-  font-size: 0.75rem;
-  opacity: 0.8;
 }
 
 .header-right {
@@ -191,7 +181,7 @@ function handleTyping(isTyping: boolean) {
 }
 
 .logout-btn:hover {
-  background: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.35);
 }
 
 .chat-body {

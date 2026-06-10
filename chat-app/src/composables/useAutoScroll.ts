@@ -1,6 +1,6 @@
-import { ref, watch, nextTick } from 'vue';
+import { ref, watch, type WatchSource } from 'vue';
 
-export function useAutoScroll(dependency: unknown) {
+export function useAutoScroll(...sources: WatchSource[]): { containerRef: ReturnType<typeof ref<HTMLElement | null>> } {
   const containerRef = ref<HTMLElement | null>(null);
 
   function scrollToBottom() {
@@ -12,7 +12,7 @@ export function useAutoScroll(dependency: unknown) {
     });
   }
 
-  watch(dependency, scrollToBottom, { flush: 'post' });
+  watch(sources, scrollToBottom, { flush: 'post' });
 
   return { containerRef, scrollToBottom };
 }

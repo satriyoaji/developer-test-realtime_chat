@@ -12,12 +12,18 @@ function handleLogin(name: string) {
   userId.value = Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
   isLoggedIn.value = true
 }
+
+function handleLogout() {
+  isLoggedIn.value = false
+  username.value = ''
+  userId.value = ''
+}
 </script>
 
 <template>
   <div class="app-root">
     <LoginScreen v-if="!isLoggedIn" @login="handleLogin" />
-    <ChatApp v-else :user-id="userId" :username="username" />
+    <ChatApp v-else :user-id="userId" :username="username" @logout="handleLogout" />
   </div>
 </template>
 

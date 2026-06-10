@@ -1,11 +1,21 @@
 <script setup lang="ts">
-import type { User } from '@/types';
+import type { User } from '@/types'
 
-defineProps<{
-  users: User[];
-  currentUserId: string;
-  currentUsername: string;
-}>();
+const props = defineProps<{
+  users: User[]
+  typingUsers: Set<string>
+  currentUserId: string
+}>()
+
+function getUserColor(userId: string): string {
+  let hash = 0
+  for (let i = 0; i < userId.length; i++) {
+    hash = ((hash << 5) - hash) + userId.charCodeAt(i)
+    hash |= 0
+  }
+  const colors = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#96CEB4', '#FFEAA7', '#DDA0DD', '#F7DC6F', '#82E0AA']
+  return colors[Math.abs(hash) % colors.length]
+}
 </script>
 
 <template>
@@ -25,7 +35,7 @@ defineProps<{
           {{ user.username.charAt(0).toUpperCase() }}
         </div>
         <span class="user-name">{{ user.username }}{{ user.id === currentUserId ? ' (You)' : '' }}</span>
-        <span class="user-status" :class="{ typing: false }"></span>
+        <span class="user-status" :class="{ typing: typingUsers.has(user.id) }"></span>
       </div>
       <div v-if="users.length === 0" class="no-users">
         <p>No one else online yet.</p>
@@ -115,6 +125,16 @@ defineProps<{
   height: 6px;
   border-radius: 50%;
   background: #10b981;
+}
+
+.user-status.typing {
+  background: #f59e0b;
+  animation: pulse 1s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(1.3); }
 }
 
 .no-users {
