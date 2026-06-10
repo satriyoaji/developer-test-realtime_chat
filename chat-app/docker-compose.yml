@@ -1,0 +1,29 @@
+services:
+  chat-frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - chat-backend
+    networks:
+      - chat-net
+    restart: unless-stopped
+
+  chat-backend:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    environment:
+      - NODE_ENV=production
+      - PORT=3001
+    expose:
+      - "3001"
+    networks:
+      - chat-net
+    restart: unless-stopped
+
+networks:
+  chat-net:
+    driver: bridge

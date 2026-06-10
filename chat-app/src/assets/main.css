@@ -1,0 +1,22 @@
+:root {
+  --bg-primary: #e5ddd5;
+  --bg-chat: #efeae2;
+  --bg-header: #075e54;
+  --bg-input: #f0f0f0;
+  --bg-own-bubble: #d9fdd3;
+  --bg-other-bubble: #ffffff;
+  --text-primary: #111b21;
+  --text-secondary: #667781;
+  --text-bubble: #111b21;
+  --accent: #00a884;
+  --accent-dark: #008f72;
+  --border: #e9edef;
+  --shadow: rgba(0, 0, 0, 0.1);
+  --header-height: 60px;
+  --input-height: 70px;
+}
+
+body {
+  background: #d1d7db;
+  overflow: hidden;
+}
